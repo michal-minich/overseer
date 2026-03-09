@@ -1,0 +1,40 @@
+{
+  "name": "overseer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run dev:client",
+    "dev:client": "vite",
+    "dev:server": "tsx watch server/main.ts",
+    "dev:full": "concurrently -k \"npm run dev:server\" \"npm run dev:client\"",
+    "start:server": "tsx server/main.ts",
+    "typecheck": "npm run typecheck:client && npm run typecheck:server",
+    "typecheck:client": "tsc -p tsconfig.json --noEmit",
+    "typecheck:server": "tsc -p tsconfig.server.json --noEmit",
+    "test:server": "tsx server/tests/coordinator.test.ts && tsx server/tests/codex-session-importer.test.ts && tsx server/tests/state-file-store.test.ts",
+    "test:api": "tsx server/tests/api.test.ts",
+    "test": "npm run test:server && npm run test:api",
+    "build:client": "vite build",
+    "build": "npm run typecheck && npm run build:client",
+    "preview": "vite preview",
+    "deploy:vercel:preview": "bash scripts/vercel-deploy.sh",
+    "deploy:vercel:prod": "bash scripts/vercel-deploy.sh --prod",
+    "smoke:codex": "node smoke-codex.mjs",
+    "smoke:agents": "node smoke-agents.mjs"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.2.6",
+    "@fontsource/space-grotesk": "^5.2.6",
+    "@openai/agents": "^0.5.4",
+    "@openai/codex-sdk": "^0.111.0",
+    "dotenv": "^17.3.1",
+    "tsx": "^4.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.2.1",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.1",
+    "vite-plugin-pwa": "^1.2.0"
+  }
+}

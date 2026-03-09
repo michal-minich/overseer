@@ -1,0 +1,104 @@
+@import "@fontsource/space-grotesk/400.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "./shell.css";
+@import "./apps/inbox.css";
+@import "./apps/workers.css";
+@import "./apps/task-detail.css";
+@import "./apps/approvals.css";
+@import "./apps/settings.css";
+
+:root {
+  --bg-0: #0f1613;
+  --bg-1: #16231c;
+  --bg-2: #20372d;
+  --surface-0: rgba(18, 27, 23, 0.9);
+  --surface-1: rgba(24, 39, 33, 0.94);
+  --surface-2: rgba(30, 49, 41, 0.98);
+  --border-soft: rgba(140, 184, 163, 0.26);
+  --text-0: #e6f1eb;
+  --text-1: #b4cfc0;
+  --accent: #9ee37d;
+  --accent-strong: #72d148;
+  --danger: #ff8a76;
+  --warn: #ffd16c;
+  --font-main: "Space Grotesk", "Avenir Next", "Trebuchet MS", sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+html {
+  font-family: var(--font-main);
+  background: var(--bg-0);
+}
+
+body {
+  min-height: 100dvh;
+  color: var(--text-0);
+  background:
+    radial-gradient(circle at 12% 10%, rgba(126, 187, 84, 0.22), transparent 32%),
+    radial-gradient(circle at 82% 8%, rgba(101, 161, 234, 0.16), transparent 34%),
+    linear-gradient(160deg, var(--bg-0) 0%, var(--bg-1) 55%, var(--bg-2) 100%);
+}
+
+body,
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+button,
+input,
+textarea,
+select {
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+}
+
+.section-title {
+  margin: 0;
+  font-size: clamp(1.1rem, 0.8rem + 1.1vw, 1.5rem);
+  letter-spacing: 0.02em;
+}
+
+.section-hint {
+  margin: 0;
+  color: var(--text-1);
+  max-width: 62ch;
+}
+
+[hidden] {
+  display: none !important;
+}

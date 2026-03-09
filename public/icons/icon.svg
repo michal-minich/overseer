@@ -1,0 +1,25 @@
+<svg width="512" height="512" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c1612" />
+      <stop offset="100%" stop-color="#1a3428" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#8de86a" stop-opacity="0.42" />
+      <stop offset="100%" stop-color="#8de86a" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)" />
+  <rect x="4.5" y="4.5" width="119" height="119" rx="27.5" fill="none" stroke="#2e5a48" stroke-width="1" />
+
+  <circle cx="64" cy="64" r="30" fill="url(#glow)" />
+  <circle cx="64" cy="64" r="26" fill="none" stroke="#70d760" stroke-width="4" />
+  <circle cx="64" cy="64" r="14.5" fill="none" stroke="#9ef289" stroke-width="3" />
+
+  <line x1="64" y1="28" x2="64" y2="100" stroke="#83dd72" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round" />
+  <line x1="28" y1="64" x2="100" y2="64" stroke="#83dd72" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round" />
+
+  <path d="M64 51 L77 64 L64 77 L51 64 Z" fill="#bdf7a0" />
+  <circle cx="64" cy="64" r="4.8" fill="#123223" />
+</svg>
