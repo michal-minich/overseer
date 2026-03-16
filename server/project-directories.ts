@@ -1,41 +1,224 @@
-import { mkdir, readdir, stat } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
-import { normalizeProjectName } from "../shared/task-routing.js";
+import { dirname, isAbsolute, join, posix as pathPosix, resolve } from "node:path";
+import type { ProjectRootsSettings } from "../shared/protocol.js";
+import { normalizeProjectName } from "../shared/protocol.js";
 
-export async function ensureMonthlyProjectDirectory(projectName: string): Promise<string> {
-  const { year, month } = currentYearMonth();
-  const projectDirectory = join(homedir(), "Documents", year, month, projectName);
-  await mkdir(projectDirectory, { recursive: true });
-  return projectDirectory;
+interface StoredProjectRoots {
+  roots?: unknown;
+  defaultTodoFilePath?: unknown;
 }
 
-export async function listKnownProjects(): Promise<string[]> {
-  const { year, month } = currentYearMonth();
-  const projects = new Set<string>();
+const DEFAULT_PRIMARY_PROJECT_ROOT = resolve(join(homedir(), "Documents"));
+export const DEFAULT_PROJECT_ROOTS = [DEFAULT_PRIMARY_PROJECT_ROOT];
+export const DEFAULT_PROJECT_TODO_FILE_PATH = "docs/todo.md";
 
-  await collectProjects(join(homedir(), "Documents", year), {
-    skipName: isMonthDirectoryName,
-    projects,
-  });
-  await collectProjects(join(homedir(), "Documents", year, month), { projects });
+export class ProjectRootsStore {
+  private settings: ProjectRootsSettings = {
+    roots: [...DEFAULT_PROJECT_ROOTS],
+    defaultTodoFilePath: DEFAULT_PROJECT_TODO_FILE_PATH,
+  };
 
-  return [...projects].sort((left, right) => left.localeCompare(right));
+  constructor(private readonly filePath: string) {}
+
+  loadSync(): void {
+    if (!existsSync(this.filePath)) {
+      return;
+    }
+
+    try {
+      const raw = readFileSync(this.filePath, "utf8");
+      const parsed = JSON.parse(raw) as StoredProjectRoots;
+      this.settings = {
+        roots: normalizeProjectRoots(readStringArray(parsed.roots)),
+        defaultTodoFilePath:
+          normalizeProjectTodoFilePath(readOptionalString(parsed.defaultTodoFilePath))
+          ?? DEFAULT_PROJECT_TODO_FILE_PATH,
+      };
+    } catch {
+      this.settings = {
+        roots: [...DEFAULT_PROJECT_ROOTS],
+        defaultTodoFilePath: DEFAULT_PROJECT_TODO_FILE_PATH,
+      };
+    }
+  }
+
+  get(): ProjectRootsSettings {
+    return {
+      roots: [...this.settings.roots],
+      defaultTodoFilePath: this.settings.defaultTodoFilePath,
+    };
+  }
+
+  async set(next: {
+    roots: readonly string[];
+    defaultTodoFilePath?: string;
+  }): Promise<ProjectRootsSettings> {
+    const normalizedTodoPath = normalizeProjectTodoFilePath(next.defaultTodoFilePath);
+    this.settings = {
+      roots: normalizeProjectRoots(next.roots),
+      defaultTodoFilePath: normalizedTodoPath ?? this.settings.defaultTodoFilePath,
+    };
+    await mkdir(dirname(this.filePath), { recursive: true });
+    await writeFile(this.filePath, `${JSON.stringify(this.settings, null, 2)}\n`, "utf8");
+    return this.get();
+  }
 }
 
-export async function findExistingProjectDirectory(projectName: string): Promise<string | undefined> {
-  const { year, month } = currentYearMonth();
-  const yearlyProjectDirectory = join(homedir(), "Documents", year, projectName);
-  if (await isExistingDirectory(yearlyProjectDirectory)) {
-    return yearlyProjectDirectory;
+export class ProjectDirectoryService {
+  constructor(private readonly rootsStore: ProjectRootsStore) {}
+
+  getSettings(): ProjectRootsSettings {
+    return this.rootsStore.get();
   }
 
-  const monthlyProjectDirectory = join(homedir(), "Documents", year, month, projectName);
-  if (await isExistingDirectory(monthlyProjectDirectory)) {
-    return monthlyProjectDirectory;
+  getRoots(): string[] {
+    return this.rootsStore.get().roots;
   }
 
-  return undefined;
+  getDefaultTodoFilePath(): string {
+    return this.rootsStore.get().defaultTodoFilePath;
+  }
+
+  async setRoots(nextRoots: readonly string[]): Promise<string[]> {
+    const settings = await this.rootsStore.set({
+      roots: nextRoots,
+    });
+    return settings.roots;
+  }
+
+  async setSettings(next: {
+    roots: readonly string[];
+    defaultTodoFilePath?: string;
+  }): Promise<ProjectRootsSettings> {
+    return this.rootsStore.set(next);
+  }
+
+  async listKnownProjects(): Promise<string[]> {
+    const { year, month } = currentYearMonth();
+    const projects = new Set<string>();
+
+    for (const root of this.getRoots()) {
+      await collectProjects(join(root, year), {
+        skipName: isMonthDirectoryName,
+        projects,
+      });
+      await collectProjects(join(root, year, month), { projects });
+    }
+
+    return [...projects].sort((left, right) => left.localeCompare(right));
+  }
+
+  async findExistingProjectDirectory(projectName: string): Promise<string | undefined> {
+    const { year, month } = currentYearMonth();
+
+    for (const root of this.getRoots()) {
+      const yearlyProjectDirectory = join(root, year, projectName);
+      if (await isExistingDirectory(yearlyProjectDirectory)) {
+        return yearlyProjectDirectory;
+      }
+
+      const monthlyProjectDirectory = join(root, year, month, projectName);
+      if (await isExistingDirectory(monthlyProjectDirectory)) {
+        return monthlyProjectDirectory;
+      }
+    }
+
+    return undefined;
+  }
+
+  async ensureMonthlyProjectDirectory(projectName: string): Promise<string> {
+    const { year, month } = currentYearMonth();
+    const primaryRoot = this.getRoots()[0] ?? DEFAULT_PRIMARY_PROJECT_ROOT;
+    const projectDirectory = join(primaryRoot, year, month, projectName);
+    await mkdir(projectDirectory, { recursive: true });
+    return projectDirectory;
+  }
+}
+
+export function parseProjectRootsInput(
+  input: unknown,
+): { ok: true; roots: string[] } | { ok: false; message: string } {
+  if (!Array.isArray(input)) {
+    return {
+      ok: false,
+      message: "Project roots must be an array of absolute paths.",
+    };
+  }
+
+  const trimmedRoots: string[] = [];
+  for (const candidate of input) {
+    if (typeof candidate !== "string") {
+      return {
+        ok: false,
+        message: "Project roots must be an array of absolute paths.",
+      };
+    }
+
+    const trimmed = candidate.trim();
+    if (!trimmed) {
+      continue;
+    }
+
+    if (!isAbsolute(trimmed)) {
+      return {
+        ok: false,
+        message: "Project roots must use absolute paths.",
+      };
+    }
+
+    trimmedRoots.push(trimmed);
+  }
+
+  return {
+    ok: true,
+    roots: normalizeProjectRoots(trimmedRoots),
+  };
+}
+
+function normalizeProjectRoots(roots: readonly string[]): string[] {
+  const normalizedRoots: string[] = [];
+  for (const candidate of roots) {
+    const trimmed = candidate.trim();
+    if (!trimmed || !isAbsolute(trimmed)) {
+      continue;
+    }
+
+    const normalized = resolve(trimmed);
+    if (!normalizedRoots.includes(normalized)) {
+      normalizedRoots.push(normalized);
+    }
+  }
+
+  return normalizedRoots.length > 0 ? normalizedRoots : [...DEFAULT_PROJECT_ROOTS];
+}
+
+export function normalizeProjectTodoFilePath(
+  candidate: string | undefined,
+): string | undefined {
+  const trimmed = candidate?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const slashNormalized = trimmed.replace(/\\/g, "/");
+  if (!slashNormalized || slashNormalized.startsWith("/")) {
+    return undefined;
+  }
+  if (/^[a-zA-Z]:\//.test(slashNormalized) || slashNormalized.startsWith("//")) {
+    return undefined;
+  }
+
+  const normalized = pathPosix.normalize(slashNormalized).replace(/^\.\/+/, "");
+  if (!normalized || normalized === "." || normalized.endsWith("/")) {
+    return undefined;
+  }
+  if (normalized.startsWith("../") || normalized.includes("/../")) {
+    return undefined;
+  }
+
+  return normalized;
 }
 
 async function collectProjects(
@@ -101,4 +284,12 @@ function isMonthDirectoryName(name: string): boolean {
 
 function isMissingDirectoryError(error: unknown): error is NodeJS.ErrnoException {
   return !!error && typeof error === "object" && "code" in error && error.code === "ENOENT";
+}
+
+function readStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+}
+
+function readOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
 }

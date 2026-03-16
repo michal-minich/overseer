@@ -1,4 +1,4 @@
-export type AppId = "inbox" | "workers" | "task-detail" | "approvals" | "settings";
+export type AppId = "missions" | "workers" | "task-detail" | "approvals" | "settings";
 
 export interface View {
   readonly root: HTMLElement;

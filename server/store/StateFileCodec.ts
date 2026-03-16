@@ -71,12 +71,20 @@ function extractSnapshot(value: unknown): StateSnapshot | undefined {
   if (!Array.isArray(snapshotRecord["approvals"])) {
     return undefined;
   }
+  const missions = Array.isArray(snapshotRecord["missions"])
+    ? (snapshotRecord["missions"] as StateSnapshot["missions"])
+    : [];
+  const missionMessages = Array.isArray(snapshotRecord["missionMessages"])
+    ? (snapshotRecord["missionMessages"] as StateSnapshot["missionMessages"])
+    : [];
 
   return {
     tasks: snapshotRecord["tasks"] as StateSnapshot["tasks"],
     workers: snapshotRecord["workers"] as StateSnapshot["workers"],
     events: snapshotRecord["events"] as StateSnapshot["events"],
     approvals: snapshotRecord["approvals"] as StateSnapshot["approvals"],
+    missions,
+    missionMessages,
   };
 }
 
@@ -89,6 +97,8 @@ function extractCounters(value: unknown): IdCounters | undefined {
   const taskNextId = readPositiveInt(record["taskNextId"]);
   const eventNextId = readPositiveInt(record["eventNextId"]);
   const approvalNextId = readPositiveInt(record["approvalNextId"]);
+  const missionNextId = readPositiveInt(record["missionNextId"]) ?? 1;
+  const missionMessageNextId = readPositiveInt(record["missionMessageNextId"]) ?? 1;
 
   if (!taskNextId || !eventNextId || !approvalNextId) {
     return undefined;
@@ -98,6 +108,8 @@ function extractCounters(value: unknown): IdCounters | undefined {
     taskNextId,
     eventNextId,
     approvalNextId,
+    missionNextId,
+    missionMessageNextId,
   };
 }
 

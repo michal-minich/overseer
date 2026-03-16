@@ -1,4 +1,72 @@
+.approvals-view {
+  gap: 0.72rem;
+}
+
 .approvals-list {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.approvals-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.approvals-filter__scope {
+  min-width: 12rem;
+  max-width: 100%;
+  border: 1px solid rgba(150, 192, 173, 0.34);
+  border-radius: 999px;
+  background: rgba(20, 34, 28, 0.9);
+  color: #d8efe2;
+  padding: 0.34rem 0.64rem;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.approvals-filter__order {
+  min-width: 11rem;
+  max-width: 100%;
+  border: 1px solid rgba(150, 192, 173, 0.34);
+  border-radius: 999px;
+  background: rgba(20, 34, 28, 0.9);
+  color: #d8efe2;
+  padding: 0.34rem 0.64rem;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.approvals-section {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.approvals-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.approvals-section__title {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.78rem;
+  color: #b6e2cb;
+}
+
+.approvals-section__meta {
+  margin: 0;
+  color: #98bbab;
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+}
+
+.approvals-section__list {
   display: grid;
   gap: 0.72rem;
 }
@@ -8,19 +76,21 @@
   border-radius: 0.85rem;
   padding: 0.72rem;
   display: grid;
-  gap: 0.52rem;
+  gap: 0.42rem;
   background: rgba(22, 35, 29, 0.88);
 }
 
 .approval-card__header {
   display: flex;
-  align-items: center;
+  align-items: start;
   justify-content: space-between;
   gap: 0.8rem;
 }
 
 .approval-card__title {
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .approval-card__state {
@@ -29,6 +99,7 @@
   text-transform: uppercase;
   border-radius: 999px;
   padding: 0.15rem 0.48rem;
+  white-space: nowrap;
 }
 
 .approval-card__state--pending {
@@ -46,27 +117,31 @@
   background: rgba(255, 138, 118, 0.17);
 }
 
-.approval-card__detail {
-  margin: 0;
-  color: var(--text-1);
-}
-
+.approval-card__context,
 .approval-card__meta {
   margin: 0;
   color: #95b5a6;
   font-size: 0.76rem;
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.approval-card__detail {
+  margin: 0;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
 }
 
 .approval-card__actions {
-  display: flex;
+  display: grid;
   gap: 0.45rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .approval-card__action {
   border-radius: 999px;
   border: 1px solid transparent;
-  padding: 0.34rem 0.7rem;
+  padding: 0.42rem 0.7rem;
   font-size: 0.77rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -85,4 +160,72 @@
 .approval-card__action:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.approval-card__utility {
+  justify-self: start;
+  border-radius: 999px;
+  border: 1px solid rgba(150, 191, 172, 0.34);
+  background: rgba(24, 39, 33, 0.95);
+  color: #d6eee1;
+  padding: 0.34rem 0.65rem;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.approval-card__utility--inline {
+  width: 100%;
+  justify-self: stretch;
+}
+
+@media (max-width: 720px) {
+  .approvals-list {
+    gap: 0.72rem;
+  }
+
+  .approvals-filter__scope {
+    width: 100%;
+  }
+
+  .approvals-filter__order {
+    width: 100%;
+  }
+
+  .approval-card {
+    padding: 0.66rem;
+    gap: 0.38rem;
+  }
+
+  .approval-card__header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.48rem;
+  }
+
+  .approval-card__state {
+    justify-self: start;
+  }
+
+  .approval-card__title {
+    font-size: 0.88rem;
+    line-height: 1.3;
+  }
+
+  .approval-card__actions {
+    grid-template-columns: 1fr;
+    gap: 0.38rem;
+  }
+
+  .approval-card__action,
+  .approval-card__utility {
+    min-height: 2.3rem;
+    padding: 0.48rem 0.74rem;
+    font-size: 0.76rem;
+  }
+
+  .approval-card__utility {
+    width: 100%;
+    justify-self: stretch;
+  }
 }

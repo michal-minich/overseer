@@ -42,14 +42,35 @@ export function formatInteger(value: number): string {
   return new Intl.NumberFormat().format(Math.floor(value));
 }
 
-export function clamp(value: number, min: number, max: number): number {
-  if (value < min) {
-    return min;
+export function readDurationMillisecondsFromIsoRange(
+  startIsoTimestamp: string | undefined,
+  endIsoTimestamp: string | undefined,
+): number | undefined {
+  if (!startIsoTimestamp || !endIsoTimestamp) {
+    return undefined;
   }
-  if (value > max) {
-    return max;
+
+  const startMs = Date.parse(startIsoTimestamp);
+  const endMs = Date.parse(endIsoTimestamp);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    return undefined;
   }
-  return value;
+
+  return Math.max(0, endMs - startMs);
+}
+
+export function formatTaskDuration(milliseconds: number): string {
+  return formatDurationMilliseconds(milliseconds, {
+    maxUnits: 2,
+    suppressSecondsWhenHoursVisible: false,
+  });
+}
+
+export function formatMissionDuration(milliseconds: number): string {
+  return formatDurationMilliseconds(milliseconds, {
+    maxUnits: 2,
+    suppressSecondsWhenHoursVisible: true,
+  });
 }
 
 export function readString(value: unknown): string | undefined {
@@ -67,4 +88,42 @@ function formatDate(isoTimestamp: string, options: Intl.DateTimeFormatOptions): 
   }
 
   return new Intl.DateTimeFormat(undefined, options).format(date);
+}
+
+function formatDurationMilliseconds(
+  milliseconds: number,
+  options: {
+    maxUnits: number;
+    suppressSecondsWhenHoursVisible: boolean;
+  },
+): string {
+  if (!Number.isFinite(milliseconds) || milliseconds <= 0) {
+    return "0s";
+  }
+
+  const totalSeconds = Math.floor(milliseconds / 1_000);
+  const days = Math.floor(totalSeconds / 86_400);
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
+  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+  const seconds = totalSeconds % 60;
+  const units: string[] = [];
+
+  if (days > 0) {
+    units.push(`${days}d`);
+  }
+  if (hours > 0) {
+    units.push(`${hours}h`);
+  }
+  if (minutes > 0) {
+    units.push(`${minutes}m`);
+  }
+  if (seconds > 0 || units.length === 0) {
+    const firstUnit = units[0];
+    const firstUnitIncludesHoursOrDays = typeof firstUnit === "string" && /[dh]$/.test(firstUnit);
+    if (!(options.suppressSecondsWhenHoursVisible && firstUnitIncludesHoursOrDays)) {
+      units.push(`${seconds}s`);
+    }
+  }
+
+  return units.slice(0, Math.max(1, options.maxUnits)).join(" ");
 }

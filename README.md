@@ -1,133 +1,183 @@
 # Overseer
 
-`overseer` is a web-first control panel for steering local/remote AI workers.
+Overseer is a local-first control panel for steering AI work from one place. It gives one operator a PWA frontend, a Node backend that owns execution, task and mission history, approvals, artifacts, session continuity, and local runtime control.
 
-Current implementation includes:
+> Status: early but real. The app works for local single-operator workflows today. It is not a hardened multi-user or hostile-network product.
 
-- PWA frontend (`Vite + TypeScript`)
-- Node/TypeScript backend with REST + SSE
-- task/event/approval/worker stores with local disk persistence (`.overseer/state.json`)
-- subscription-backed Codex runtime path (default)
-- optional API-backed Agents runtime path (`OPENAI_API_KEY`)
-- approval gating, cancel/retry, artifacts, mobile-safe UI, voice and notification preferences
-- worker status steering (set selected workers online/offline from UI)
-- Codex session continuity:
-  - list/import local `~/.codex` sessions from Settings
-  - continue a specific session from Inbox via `@session:<id> <prompt>`
-  - create new project tasks from Inbox using `Project name`, auto-mapped to `~/Documents/YYYY/MM/<project-name>`
-  - one-click “Continue in Inbox” from Settings and Task Detail
+## What Overseer Is
 
-## Read First
+Overseer is for long-horizon implementation work where a single Codex run would normally stop too early.
 
-- `AGENTS.md`
-- `docs/README.md`
+- It runs one-off tasks and mission loops from a local backend.
+- It keeps explicit operator visibility over status, approvals, summaries, and task drill-down.
+- It is Codex-first today (with optional Agents API), not a generic multi-provider orchestration cloud.
+
+## What Exists Now
+
+- One-off task creation from Tasks
+- Long-running project missions with a dedicated `Missions` view
+- Live task and mission updates over SSE
+- Task detail with output, timeline, artifacts, retry, cancel, and continuation
+- Approval handling for stricter execution modes
+- Codex session import from local `~/.codex`
+- Subscription rate-limit guardrails for mission/task starts
+- Password-gated local API with first-run setup and unlock flow
+
+The mission concept is already implemented end-to-end in code. Remaining work is finish quality, reliability, and ship readiness rather than first-time feature invention.
+
+## Screenshots
+
+Captured from a real localhost run.
+
+| Unlock | Tasks |
+| --- | --- |
+| ![Unlock screen](screenshots/01-unlock.png) | ![Tasks screen](screenshots/02-tasks.png) |
+
+![Task detail screen](screenshots/03-task-detail.png)
+
+## Who This Is For
+
+- One operator running local AI work from a Mac
+- People who want the same runtime state on desktop and phone
+- Developers comfortable with a local Node backend and explicit setup
 
 ## Quick Start
 
-Install dependencies:
+### 1. Install
 
 ```bash
+git clone <your-fork-or-repo-url>
+cd overseer
 npm install
+npm run setup:local
 ```
 
-Run backend + frontend together:
+### 2. Validate the local setup
+
+```bash
+npm run doctor
+```
+
+### 3. Start the app
 
 ```bash
 npm run dev:full
 ```
 
-- frontend: `http://localhost:5173`
-- backend: `http://127.0.0.1:8787`
-- API auth: browser `Basic Auth` prompt (password defaults to `mypassword`)
+Expected URLs:
 
-## API Auth
+- Frontend: `http://localhost:5173`
+- Backend: `http://127.0.0.1:8787`
 
-By default, all `/api/*` endpoints are protected with HTTP Basic Auth.
+## First Run
 
-- password default: `mypassword`
-- username: any value (password is validated)
+By default, `/api/*` is password-gated.
 
-Optional env overrides:
+If `OVERSEER_BASIC_AUTH_PASSWORD` is not set, Overseer starts in first-run setup mode:
 
-```bash
-export OVERSEER_BASIC_AUTH_ENABLED=true
-export OVERSEER_BASIC_AUTH_PASSWORD=mypassword
-export OVERSEER_BASIC_AUTH_REALM=Overseer
-```
+1. Open the frontend.
+2. Create a local password in the onboarding screen.
+3. The app unlocks automatically and stores a session token for that browser session.
 
-## HTTPS (Optional)
+On later runs, unlock with that same password in-app.
 
-You can run backend directly over HTTPS by providing cert/key paths:
+More detail:
 
-```bash
-export OVERSEER_TLS_CERT_PATH=/path/to/cert.pem
-export OVERSEER_TLS_KEY_PATH=/path/to/key.pem
-npm run dev:server
-```
+- [`docs/first-run.md`](docs/first-run.md)
+- [`docs/configuration.md`](docs/configuration.md)
 
-If TLS env vars are not set, backend runs on HTTP.
+## Mission Workflow
+
+Missions are the long-running project loop in Overseer.
+
+- Start a mission from the `Missions` view
+- Choose a project name instead of typing a raw project path
+- Send follow-up notes from `Tasks`
+- Inspect, pause, resume, and edit mission prompt/model from the `Missions` view
+- Start one-off tasks and session continuations from the `Tasks` view (`New Task` -> `Queue Task`)
+
+Each mission keeps one project-side file:
+
+- default `docs/todo.md` (configurable per install/mission) for the child agent's project todo
+
+## Runtime Modes
+
+### Default: Codex subscription
+
+- Runtime id: `codex-subscription`
+- Auth source: local `codex login`
+- Best fit for the current product
+
+### Optional: Agents API
+
+- Runtime id: `agents-api`
+- Enabled only when `OPENAI_API_KEY` is present
+
+## Important Local Facts
+
+- Node version: `>=22 <23`
+- Local state lives under `.overseer/`
+- Settings can override the backend API URL for remote/mobile frontend usage
+- Settings can configure the absolute project roots scanned by the Tasks/Missions project pickers
+- Settings can configure the default project todo file path (relative to each project directory)
+- Settings can configure the default model and reasoning effort used when opening new Task/Mission dialogs
+- Subscription guardrail defaults are `20% / 20%`
+- A guardrail threshold of `0` disables that threshold
+
+## Remote Frontend + Local Backend
+
+This is supported, but still an operator-managed setup:
+
+- the frontend can be hosted separately
+- the backend still runs on a trusted machine you control
+- the frontend must point to the backend `/api` base
+- exposing the backend without TLS is unsafe
+
+Use [`docs/deployment.md`](docs/deployment.md) before attempting remote access.
 
 ## Verification
 
-Local checks:
-
 ```bash
+curl http://127.0.0.1:8787/api/health
 npm run typecheck
 npm test
 npm run build
-```
-
-Runtime smoke checks:
-
-```bash
 npm run smoke:codex
 ```
 
-Optional API path smoke check:
+Optional when testing the API worker path:
 
 ```bash
-export OPENAI_API_KEY=...
-npm run smoke:agents
+OPENAI_API_KEY=... npm run smoke:agents
 ```
 
-## Approval Mode
-
-- default: full autonomy (`OVERSEER_APPROVAL_MODE=off`)
-- strict mode: approval gate for write/destructive prompts
+Optional final ship-sweep automation (requires running local frontend/backend):
 
 ```bash
-export OVERSEER_APPROVAL_MODE=strict
-npm run dev:server
+npm run test:ship-sweep:localhost
 ```
 
-## Runtime Paths
+## Documentation Map
 
-### 1) Subscription path (default)
+- [`docs/README.md`](docs/README.md) - documentation index and source-of-truth map
+- [`docs/release-runbook.md`](docs/release-runbook.md) - release preflight, verification, publish, rollback
+- [`docs/operator-walkthrough-transcript.md`](docs/operator-walkthrough-transcript.md) - reference transcript for setup -> task -> mission -> recovery operator flow
+- [`CHANGELOG.md`](CHANGELOG.md) - initial release-candidate notes
+- [`docs/todo.md`](docs/todo.md) - current execution cursor
+- [`docs/tinkering-guide.md`](docs/tinkering-guide.md) - developer workflow and verification habits
 
-- Runtime: `Codex SDK`
-- Auth: existing `codex login` session
-- Worker runtime id: `codex-subscription`
-- Session continuity:
-  - `GET /api/codex/sessions`
-  - `POST /api/codex/sessions/:id/import`
-  - `POST /api/tasks` with `continueSessionId`
-  - `POST /api/tasks` with `projectName` for auto-created monthly project folders
-  - `POST /api/state/reset` to clear local runtime state and optionally re-import recent Codex sessions
+## Limits To Be Honest About
 
-### 2) API path (optional)
+- single operator, not multi-user
+- local runtime first, not managed cloud hosting
+- `automation-1` is still a placeholder worker
+- remote usage needs explicit backend reachability, auth, and TLS decisions
 
-- Runtime: `Agents SDK`
-- Auth: `OPENAI_API_KEY`
-- Worker runtime id: `agents-api`
+## Support Docs
 
-## Notes
-
-- `maker-garden/` is reference-only. Do not modify unless explicitly requested.
-- persisted runtime state is stored under `.overseer/`.
-- Vercel scripts are included for frontend deployment:
-  - `npm run deploy:vercel:preview`
-  - `npm run deploy:vercel:prod`
-- frontend deployment needs `VITE_OVERSEER_API_URL` pointing to a reachable backend API.
-- deployed UI can override backend API URL from Settings (`Backend API`) without rebuild/redeploy.
-- localhost cleanup path:
-  - Settings -> `Reset to Real History` clears `.overseer` runtime state and imports recent real Codex sessions
+- [`docs/first-run.md`](docs/first-run.md)
+- [`docs/configuration.md`](docs/configuration.md)
+- [`docs/troubleshooting.md`](docs/troubleshooting.md)
+- [`docs/deployment.md`](docs/deployment.md)
+- [`docs/architecture-overview.md`](docs/architecture-overview.md)
+- [`docs/glossary.md`](docs/glossary.md)

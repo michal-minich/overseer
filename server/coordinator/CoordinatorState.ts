@@ -30,15 +30,11 @@ export class CoordinatorState {
   ) {}
 
   createTask(input: CreateTaskInput): Task {
-    const task = this.taskStore.create(input);
-    this.callbacks.onTaskUpdated(task);
-    return task;
+    return this.emitTaskUpdated(this.taskStore.create(input));
   }
 
   createImportedTask(input: ImportTaskInput): Task {
-    const task = this.taskStore.createImported(input);
-    this.callbacks.onTaskUpdated(task);
-    return task;
+    return this.emitTaskUpdated(this.taskStore.createImported(input));
   }
 
   task(taskId: string): Task | undefined {
@@ -55,11 +51,7 @@ export class CoordinatorState {
 
   updateTask(taskId: string, patch: UpdateTaskPatch): Task | undefined {
     const task = this.taskStore.update(taskId, patch);
-    if (task) {
-      this.callbacks.onTaskUpdated(task);
-    }
-
-    return task;
+    return task ? this.emitTaskUpdated(task) : undefined;
   }
 
   worker(workerId: string): Worker | undefined {
@@ -72,11 +64,7 @@ export class CoordinatorState {
 
   updateWorker(workerId: string, status: Worker["status"], currentTaskId?: string): Worker | undefined {
     const worker = this.workerStore.updateStatus(workerId, status, currentTaskId);
-    if (worker) {
-      this.callbacks.onWorkerUpdated(worker);
-    }
-
-    return worker;
+    return worker ? this.emitWorkerUpdated(worker) : undefined;
   }
 
   resetWorkers(overrides: Partial<Record<string, Worker["status"]>> = {}): Worker[] {
@@ -101,18 +89,12 @@ export class CoordinatorState {
   }
 
   createApproval(taskId: string, reason: string): ApprovalRequest {
-    const approval = this.approvalStore.create(taskId, reason);
-    this.callbacks.onApprovalUpdated(approval);
-    return approval;
+    return this.emitApprovalUpdated(this.approvalStore.create(taskId, reason));
   }
 
   resolveApproval(approvalId: string, decision: ApprovalDecision): ApprovalRequest | undefined {
     const approval = this.approvalStore.resolve(approvalId, decision);
-    if (approval) {
-      this.callbacks.onApprovalUpdated(approval);
-    }
-
-    return approval;
+    return approval ? this.emitApprovalUpdated(approval) : undefined;
   }
 
   appendEvent(
@@ -151,6 +133,8 @@ export class CoordinatorState {
       workers: this.workerStore.list(),
       events: this.eventStore.listRecent(),
       approvals: this.approvalStore.list(),
+      missions: [],
+      missionMessages: [],
     };
   }
 
@@ -159,6 +143,8 @@ export class CoordinatorState {
       taskNextId: this.taskStore.getNextId(),
       eventNextId: this.eventStore.getNextId(),
       approvalNextId: this.approvalStore.getNextId(),
+      missionNextId: 1,
+      missionMessageNextId: 1,
     };
   }
 
@@ -166,5 +152,20 @@ export class CoordinatorState {
     this.taskStore.clear();
     this.eventStore.clear();
     this.approvalStore.clear();
+  }
+
+  private emitTaskUpdated(task: Task): Task {
+    this.callbacks.onTaskUpdated(task);
+    return task;
+  }
+
+  private emitWorkerUpdated(worker: Worker): Worker {
+    this.callbacks.onWorkerUpdated(worker);
+    return worker;
+  }
+
+  private emitApprovalUpdated(approval: ApprovalRequest): ApprovalRequest {
+    this.callbacks.onApprovalUpdated(approval);
+    return approval;
   }
 }

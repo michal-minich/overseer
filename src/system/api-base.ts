@@ -1,4 +1,4 @@
-const API_BASE_STORAGE_KEY = "overseer.apiBaseUrl";
+import { API_BASE_STORAGE_KEY } from "./storage-keys";
 
 export function normalizeApiBaseUrl(value: string): string | undefined {
   const trimmed = value.trim();

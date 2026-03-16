@@ -1,5 +1,5 @@
 export namespace H {
-  export type Child = Node | string | undefined | null;
+  export type Child = Node | string | undefined | null | readonly Child[];
 
   export function single<E extends HTMLElement = HTMLElement>(
     selector: string,
@@ -39,14 +39,7 @@ export namespace H {
     }
 
     append(...children: Child[]): this {
-      for (const child of children) {
-        if (child === undefined || child === null) {
-          continue;
-        }
-
-        const node = typeof child === "string" ? document.createTextNode(child) : child;
-        this.element.append(node);
-      }
+      append(this.element, children);
       return this;
     }
 
@@ -70,6 +63,23 @@ export namespace H {
     return new FluentElement(document.createElement(tagName));
   }
 
+  export function append<T extends Element>(element: T, ...children: Child[]): T {
+    for (const child of children) {
+      appendChild(element, child);
+    }
+
+    return element;
+  }
+
+  export function clear<T extends Element>(element: T, ...children: Child[]): T {
+    element.replaceChildren();
+    return append(element, ...children);
+  }
+
+  export function option(value: string, label: string): HTMLOptionElement {
+    return create("option").attr("value", value).text(label).el();
+  }
+
   export function div(): FluentElement<HTMLDivElement> {
     return create("div");
   }
@@ -84,5 +94,25 @@ export namespace H {
 
   export function button(): FluentElement<HTMLButtonElement> {
     return create("button");
+  }
+
+  function appendChild(element: Element, child: Child): void {
+    if (child === undefined || child === null) {
+      return;
+    }
+
+    if (typeof child === "string") {
+      element.append(document.createTextNode(child));
+      return;
+    }
+
+    if (child instanceof Node) {
+      element.append(child);
+      return;
+    }
+
+    for (const nestedChild of child) {
+      appendChild(element, nestedChild);
+    }
   }
 }

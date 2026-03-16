@@ -1,81 +1,57 @@
 # Overseer Agent Guide
 
-## Session Start Context
+## Session Start
 
-- Start each session by reading:
-  - `README.md`
-  - `docs/README.md`
-  - `docs/fixed-foundations.md`
-  - `docs/fixed-non-goals.md`
-  - `docs/engineering-handoff.md`
-  - `docs/implementation-plan.md`
+- Always read these docs at the start of every session:
   - `docs/todo.md`
+  - `docs/code-style-reference.md`
 
-## Repository Rules
+## Product Scope
 
-- `maker-garden/` is a reference project only.
-- Do not modify files inside `maker-garden/` unless the user explicitly asks for it.
-- Reuse ideas and structure from `maker-garden/`, but implement new work in the root `overseer/` project.
+- Overseer is a local-first control panel for one operator.
+- One-off tasks and long-running missions are both first-class workflows.
+- Codex subscription runtime is the primary path; Agents API is optional.
+- Runtime execution and persistence belong to the backend, not the browser.
 
-## Product Direction
+## Engineering Conventions
 
-- `overseer` is a web-first control panel for one user to manage and steer local/remote AI workers.
-- The first usable target is a PWA that works well on Mac and iPhone home screen.
-- Native iOS is explicitly later, only if the PWA proves insufficient.
+- Keep implementation style rules in `docs/code-style-reference.md`.
+- Keep `AGENTS.md` focused on session procedure, scope, boundaries, and verification.
 
-## Runtime Direction
+## Documentation Policy
 
-- Prefer `Codex SDK` workers via ChatGPT subscription by default for local coding tasks.
-- Treat `Agents SDK` and generic API workers as optional second path that requires `OPENAI_API_KEY`.
-- Frontend must not run `codex` directly. Local agent execution belongs to a backend/runtime process on the Mac.
-- Keep the runtime model explicit:
-  - `OverseerCoordinator`
-  - worker runtimes
-  - task store
-  - event store
+- Keep `AGENTS.md` as the single agent context + procedure guide.
+- Keep `docs/todo.md` as a short execution cursor.
+- Keep docs minimal and avoid creating new standalone docs unless required.
 
-## UX Direction
+## How to approach work for coding agents
 
-- The main UI should expose:
-  - chat with overseer
-  - worker list and status
-  - task timeline
-  - approvals
-  - artifacts/logs/diffs
-- Do not design around raw chain-of-thought visibility.
-- Show concise status summaries, tool actions, blockers, and next steps instead.
+- Always respect the `docs/code-style-reference.md` when writting and editing code!
+- If there are small changes to files especially .md it means user
+ edited them while you were working. Don't be surprised and just thread them as most recent version and adapt and cointnue your work normally.
+- If ther are changed uncomited files (staged or not) in repository, just commit them with your changes (They are usually modification from user before or while you were working so consider them all good).
 
-## Architecture Principles
+## Todo file for coding agents
 
-- Prefer explicit composition root wiring over hidden initialization.
-- Keep responsibilities narrow and easy to trace.
-- Keep frontend shell/UI separate from backend runtimes and tool execution.
-- Use small classes/modules with clear state ownership.
-- Favor direct TypeScript types and explicit interfaces over dynamic generic machinery.
+the file `docs/todo.md` file is the execution todo for coding agents.
+If asked to work on this file are general rules to follof:
 
-## Reference Stack
+- A prompt can override guidance here, if such info is included in prompt follow it, otherwis use guidance from here.
+- Always do as much tasks as you can in one go. Do not end after each task.
+- Always use git commit for each implementing each todo item (commit all modified files even if not modified by you).
 
-- Frontend:
-  - `Vite`
-  - `TypeScript`
-  - `PWA`
-  - simple DOM/view layer in the style of `maker-garden`
-- Backend/runtime:
-  - `Node.js`
-  - `TypeScript`
-  - `Codex SDK`
-  - optional `OpenAI Agents SDK`
+notes how to work with the docs/todo.file:
 
-## Verification
+- Take ownership of this file and add and iplement items in this file
+- Always before finishg or doing git commit a task add todos which you identified as beneifical during your work
+- Do not add new tests unless a task explicitly requires it or a failing test must be fixed.
+- Prefer small, reviewable change packages.
+- Do not write any new tests (unit, smoke, e2e, any kind)
+- It is fine to verify unit tests after a task, but not smoke e2e
 
-- After runtime/auth changes, verify the subscription path with:
-  - `npm run smoke:codex`
-- After API-path changes, verify with:
-  - `npm run smoke:agents`
-- After substantial frontend/backend implementation work, add and run project-local checks (`typecheck`, `build`) once those scripts exist.
+## Verification Baseline
 
-## Current Repo Notes
-
-- The repository was bootstrapped by moving files from an earlier `.agent-tools/` directory to the root.
-- Until the first cleanup commit, `git status` may show old `.agent-tools/*` paths as deleted and root files as untracked.
-- Treat that as expected bootstrap state, not as accidental corruption.
+- Before finishing task and before git commit run and fix issues:
+  - `npm run typecheck`
+  - `npm test`
+  - `npm run build`

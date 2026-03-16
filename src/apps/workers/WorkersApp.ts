@@ -1,10 +1,35 @@
-import { H } from "../../helpers/h";
 import type { Worker } from "../../../shared/protocol";
-import { OverseerClient } from "../../system/overseer-client";
-import type { OverseerState } from "../../system/overseer-store";
-import { OverseerStore } from "../../system/overseer-store";
 import type { AppView } from "../../system/common";
-import { formatClockTime, normalizeError } from "../../system/ui-format";
+import { OverseerClient } from "../../system/OverseerClient";
+import type { OverseerState } from "../../system/OverseerStore";
+import { OverseerStore } from "../../system/OverseerStore";
+import { normalizeError } from "../../system/ui-format";
+import { refreshSnapshot } from "../../system/snapshot-refresh";
+import { executeRetryConnectionButtonAction, resolveRetryConnectionButtonHidden } from "../../system/retry-connection-button-state";
+import { dispatchNavigateIntent, dispatchOpenTaskIntent } from "../../system/ui-intents";
+import {
+    type WorkerOrderMode,
+    type WorkerScope,
+    applyWorkerScope,
+    buildWorkerCardState,
+    buildWorkerScopeEmptyCardState,
+    buildWorkerSectionStates,
+    buildWorkersListState,
+    buildWorkersOverviewState,
+    createWorkerCardElement,
+    createWorkersElements,
+    createWorkersEmptyCardElement,
+    createWorkersScopeEmptyCardElement,
+    createWorkersSectionElement,
+    describeWorkerAttentionHint,
+    orderWorkerSections,
+    readWorkerControlPreferences,
+    renderWorkersOverviewElement,
+    resolveWorkerOrderMode,
+    resolveWorkerScope,
+    resolveWorkerStatusAction,
+    writeWorkerControlPreferences,
+} from "./workers";
 
 export class WorkersApp implements AppView {
   readonly id = "workers" as const;
@@ -12,21 +37,53 @@ export class WorkersApp implements AppView {
   readonly root: HTMLElement;
 
   private readonly hintElement: HTMLParagraphElement;
+  private readonly scopeSelectElement: HTMLSelectElement;
+  private readonly orderSelectElement: HTMLSelectElement;
+  private readonly summaryElement: HTMLDivElement;
   private readonly listElement: HTMLDivElement;
+  private readonly retryButton: HTMLButtonElement;
   private readonly inFlight = new Set<string>();
   private readonly actionNoteByWorkerId = new Map<string, string>();
+  private scope: WorkerScope = "all";
+  private orderMode: WorkerOrderMode = "default";
   private unsubscribeFromStore: (() => void) | undefined;
 
   constructor(
     private readonly store: OverseerStore,
     private readonly client: OverseerClient,
   ) {
-    const heading = H.create("h2").class("section-title").text("Workers").el();
-    this.hintElement = H.create("p").class("section-hint").text("Loading worker status...").el();
+    const persistedPreferences = readWorkerControlPreferences(window.localStorage);
+    this.scope = persistedPreferences.scope;
+    this.orderMode = persistedPreferences.orderMode;
 
-    this.listElement = H.div().class("workers-grid").el();
+    const elements = createWorkersElements();
+    this.root = elements.root;
+    this.hintElement = elements.hintElement;
+    this.scopeSelectElement = elements.scopeSelectElement;
+    this.orderSelectElement = elements.orderSelectElement;
+    this.summaryElement = elements.summaryElement;
+    this.listElement = elements.listElement;
+    this.retryButton = elements.retryButton;
 
-    this.root = H.div().class("app-view", "workers-view").append(heading, this.hintElement, this.listElement).el();
+    this.retryButton.addEventListener("click", () => {
+      void this.retryConnection();
+    });
+    this.scopeSelectElement.addEventListener("change", () => {
+      this.scope = resolveWorkerScope(this.scopeSelectElement.value);
+      writeWorkerControlPreferences(window.localStorage, {
+        scope: this.scope,
+        orderMode: this.orderMode,
+      });
+      this.render(this.store.getState());
+    });
+    this.orderSelectElement.addEventListener("change", () => {
+      this.orderMode = resolveWorkerOrderMode(this.orderSelectElement.value);
+      writeWorkerControlPreferences(window.localStorage, {
+        scope: this.scope,
+        orderMode: this.orderMode,
+      });
+      this.render(this.store.getState());
+    });
 
     this.unsubscribeFromStore = this.store.subscribe((state) => {
       this.render(state);
@@ -38,85 +95,92 @@ export class WorkersApp implements AppView {
   }
 
   private render(state: OverseerState): void {
-    const workers = state.workers;
+    this.scopeSelectElement.value = this.scope;
+    this.orderSelectElement.value = this.orderMode;
 
-    if (workers.length === 0) {
-      this.hintElement.hidden = false;
-      this.hintElement.textContent = state.connected
-        ? "No workers reported yet."
-        : "Backend not connected. Workers will appear after runtime starts.";
-      this.listElement.replaceChildren(this.createEmptyCard().el());
+    const listState = buildWorkersListState({
+      workerCount: state.workers.length,
+      connected: state.connected,
+      connectionPhase: state.connectionPhase,
+      ...(state.connectionError ? { connectionError: state.connectionError } : {}),
+    });
+
+    this.hintElement.hidden = listState.hintHidden;
+    this.hintElement.textContent = listState.hintText;
+    this.retryButton.hidden = resolveRetryConnectionButtonHidden(state);
+    this.scopeSelectElement.disabled = listState.showEmptyCard;
+    this.orderSelectElement.disabled = listState.showEmptyCard;
+
+    const overviewState = buildWorkersOverviewState({
+      workers: state.workers,
+      tasks: state.tasks,
+      approvals: state.approvals,
+    });
+    renderWorkersOverviewElement(this.summaryElement, overviewState);
+
+    if (listState.showEmptyCard) {
+      this.listElement.replaceChildren(createWorkersEmptyCardElement({
+        onOpenSettings: () => {
+          dispatchNavigateIntent({ appId: "settings" });
+        },
+      }));
       return;
     }
 
-    if (state.connected) {
-      this.hintElement.textContent = "";
-      this.hintElement.hidden = true;
-    } else {
-      this.hintElement.textContent = "Showing last known workers while backend reconnects.";
-      this.hintElement.hidden = false;
+    const tasksById = new Map(state.tasks.map((task) => [task.id, task]));
+    const sections = orderWorkerSections(
+      applyWorkerScope(buildWorkerSectionStates(state.workers), this.scope),
+      this.orderMode,
+    );
+    if (sections.length === 0) {
+      const scopeEmptyCardState = buildWorkerScopeEmptyCardState(this.scope);
+      this.listElement.replaceChildren(createWorkersScopeEmptyCardElement({
+        detailText: scopeEmptyCardState.detailText,
+        onShowAll: () => {
+          this.scope = "all";
+          this.render(this.store.getState());
+        },
+      }));
+      return;
     }
 
-    const cards = workers.map((worker) => this.createWorkerCard(worker).el());
-    this.listElement.replaceChildren(...cards);
-  }
+    const sectionElements = sections.map((section) => {
+      const cards = section.workers.map((worker) => {
+        const attentionHint = describeWorkerAttentionHint(worker, {
+          orderMode: this.orderMode,
+        });
+        const actionNote = this.actionNoteByWorkerId.get(worker.id);
+        const cardState = buildWorkerCardState({
+          worker,
+          tasksById,
+          inFlight: this.inFlight.has(worker.id),
+          ...(attentionHint ? { attentionHint } : {}),
+          ...(actionNote ? { actionNote } : {}),
+        });
 
-  private createEmptyCard() {
-    return H.create("article")
-      .class("worker-card")
-      .append(
-        H.div()
-          .class("worker-card__header")
-          .append(H.strong().class("worker-card__name").text("waiting").el(), H.span().class("worker-card__status", "worker-card__status--offline").text("offline").el())
-          .el(),
-        H.create("p").class("worker-card__runtime").text("start server with npm run dev:server").el(),
-        H.create("p").class("worker-card__focus").text("No runtime connection").el(),
-      );
-  }
+        return createWorkerCardElement(cardState, {
+          onToggle: () => {
+            void this.toggleWorkerStatus(worker);
+          },
+          onOpenTask: () => {
+            this.openWorkerTask(cardState.currentTaskId);
+          },
+        });
+      });
 
-  private createWorkerCard(worker: Worker) {
-    const status = H.span()
-      .class("worker-card__status", `worker-card__status--${worker.status}`)
-      .text(worker.status)
-      .el();
-
-    const title = H.strong().class("worker-card__name").text(worker.id).el();
-    const runtime = H.create("p").class("worker-card__runtime").text(worker.runtime).el();
-
-    const focusText = worker.currentTaskId
-      ? `Current task: ${worker.currentTaskId}`
-      : worker.status === "idle"
-        ? "Waiting for new task"
-        : "No active task";
-
-    const focus = H.create("p").class("worker-card__focus").text(focusText).el();
-
-    const updatedAt = H.create("p")
-      .class("worker-card__updated")
-      .text(`Updated ${formatClockTime(worker.updatedAt)}`)
-      .el();
-
-    const unsupportedReason = describeStatusControlLimit(worker);
-    const canToggle = !unsupportedReason && (worker.status === "idle" || worker.status === "offline");
-    const action = H.button()
-      .class("worker-card__action")
-      .attr("type", "button")
-      .text(worker.status === "offline" ? "Bring Online" : "Set Offline")
-      .el();
-
-    action.hidden = !canToggle;
-    action.disabled = this.inFlight.has(worker.id);
-    action.addEventListener("click", () => {
-      void this.toggleWorkerStatus(worker);
+      return createWorkersSectionElement(section, cards);
     });
 
-    const noteText = this.actionNoteByWorkerId.get(worker.id) ?? unsupportedReason ?? "";
-    const note = H.create("p").class("worker-card__note").text(noteText).el();
-    note.hidden = !noteText;
+    this.listElement.replaceChildren(...sectionElements);
+  }
 
-    return H.create("article")
-      .class("worker-card")
-      .append(H.div().class("worker-card__header").append(title, status).el(), runtime, focus, updatedAt, action, note);
+  private openWorkerTask(taskId: string | undefined): void {
+    if (!taskId) {
+      return;
+    }
+
+    dispatchOpenTaskIntent({ taskId });
+    dispatchNavigateIntent({ appId: "task-detail" });
   }
 
   private async toggleWorkerStatus(worker: Worker): Promise<void> {
@@ -124,18 +188,18 @@ export class WorkersApp implements AppView {
       return;
     }
 
-    if (worker.status !== "idle" && worker.status !== "offline") {
+    const actionState = resolveWorkerStatusAction(worker);
+    if (!actionState.canToggle || !actionState.nextStatus) {
       return;
     }
 
-    const nextStatus = worker.status === "idle" ? "offline" : "idle";
     this.inFlight.add(worker.id);
-    this.actionNoteByWorkerId.set(worker.id, `Setting ${nextStatus}...`);
+    this.actionNoteByWorkerId.set(worker.id, `Setting ${actionState.nextStatus}...`);
     this.render(this.store.getState());
 
     try {
-      await this.client.updateWorkerStatus(worker.id, nextStatus);
-      this.actionNoteByWorkerId.set(worker.id, `Worker set to ${nextStatus}.`);
+      await this.client.updateWorkerStatus(worker.id, actionState.nextStatus);
+      this.actionNoteByWorkerId.set(worker.id, `Worker set to ${actionState.nextStatus}.`);
     } catch (error) {
       this.actionNoteByWorkerId.set(worker.id, `Update failed: ${normalizeError(error)}`);
     } finally {
@@ -143,16 +207,19 @@ export class WorkersApp implements AppView {
       this.render(this.store.getState());
     }
   }
-}
 
-function describeStatusControlLimit(worker: Worker): string | undefined {
-  if (worker.runtime === "local-runtime") {
-    return "Local automation runtime is not implemented yet.";
+  private async retryConnection(): Promise<void> {
+    await executeRetryConnectionButtonAction({
+      button: this.retryButton,
+      action: async () => {
+        await refreshSnapshot({
+          client: this.client,
+          store: this.store,
+        });
+      },
+      onFinally: () => {
+        this.render(this.store.getState());
+      },
+    });
   }
-
-  if (worker.status === "busy") {
-    return "Busy worker cannot be changed right now.";
-  }
-
-  return undefined;
 }

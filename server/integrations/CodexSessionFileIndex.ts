@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { readSessionIdFromFilename } from "./CodexSessionData.js";
+import { readSessionIdFromFilename } from "./integrations.js";
 
 export class CodexSessionFileIndex {
   private readonly sessionFilesById = new Map<string, string>();

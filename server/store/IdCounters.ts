@@ -2,6 +2,8 @@ export interface IdCounters {
   taskNextId: number;
   eventNextId: number;
   approvalNextId: number;
+  missionNextId: number;
+  missionMessageNextId: number;
 }
 
 export function normalizeNextId(value: number | undefined, fallback: number): number {

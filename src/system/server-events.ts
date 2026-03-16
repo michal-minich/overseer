@@ -1,41 +1,64 @@
 import type { ServerEventMessage } from "../../shared/protocol";
-import { OverseerStore } from "./overseer-store";
+import type { OverseerStore } from "./OverseerStore";
+import { resolveOfflineConnectionStatus } from "./connection-status-copy";
 
-export function applyServerEvent(store: OverseerStore, message: ServerEventMessage): void {
-  switch (message.kind) {
-    case "snapshot": {
-      store.replaceSnapshot(message.snapshot);
-      return;
-    }
+export interface ServerEventStoreTarget {
+  replaceSnapshot: OverseerStore["replaceSnapshot"];
+  upsertTask: OverseerStore["upsertTask"];
+  upsertWorker: OverseerStore["upsertWorker"];
+  appendEvent: OverseerStore["appendEvent"];
+  upsertApproval: OverseerStore["upsertApproval"];
+  upsertMission: OverseerStore["upsertMission"];
+  appendMissionMessage: OverseerStore["appendMissionMessage"];
+  setConnectionPhase: OverseerStore["setConnectionPhase"];
+}
 
-    case "task.updated": {
-      store.upsertTask(message.task);
-      return;
-    }
+type ServerEventHandler<TKind extends ServerEventMessage["kind"]> = (
+  store: ServerEventStoreTarget,
+  message: Extract<ServerEventMessage, { kind: TKind }>,
+) => void;
 
-    case "worker.updated": {
-      store.upsertWorker(message.worker);
-      return;
-    }
+type ServerEventHandlerByKind = {
+  [TKind in ServerEventMessage["kind"]]: ServerEventHandler<TKind>;
+};
 
-    case "task.event": {
-      store.appendEvent(message.event);
-      return;
-    }
+const SERVER_EVENT_HANDLERS: ServerEventHandlerByKind = {
+  snapshot: (store, message) => {
+    store.replaceSnapshot(message.snapshot);
+  },
+  "task.updated": (store, message) => {
+    store.upsertTask(message.task);
+  },
+  "worker.updated": (store, message) => {
+    store.upsertWorker(message.worker);
+  },
+  "task.event": (store, message) => {
+    store.appendEvent(message.event);
+  },
+  "approval.updated": (store, message) => {
+    store.upsertApproval(message.approval);
+  },
+  "mission.updated": (store, message) => {
+    store.upsertMission(message.mission);
+  },
+  "mission.message": (store, message) => {
+    store.appendMissionMessage(message.message);
+  },
+  "system.error": (store, message) => {
+    store.setConnectionPhase("offline", resolveOfflineConnectionStatus(message.message));
+  },
+};
 
-    case "approval.updated": {
-      store.upsertApproval(message.approval);
-      return;
-    }
+export function applyServerEvent(
+  store: ServerEventStoreTarget,
+  message: ServerEventMessage,
+): void {
+  applyServerEventByKind(store, message);
+}
 
-    case "system.error": {
-      store.setConnection(false, message.message);
-      return;
-    }
-
-    default: {
-      const unknownMessage: never = message;
-      console.warn("Unhandled server event", unknownMessage);
-    }
-  }
+function applyServerEventByKind<TKind extends ServerEventMessage["kind"]>(
+  store: ServerEventStoreTarget,
+  message: Extract<ServerEventMessage, { kind: TKind }>,
+): void {
+  SERVER_EVENT_HANDLERS[message.kind](store, message);
 }

@@ -1,5 +1,5 @@
 import type { ApprovalDecision, ApprovalRequest } from "../../shared/protocol.js";
-import { allocateEntityId, inferNextEntityId } from "./entity-id.js";
+import { allocateEntityId, inferNextEntityId } from "./store.js";
 import { normalizeNextId } from "./IdCounters.js";
 
 export class ApprovalStore {

@@ -18,7 +18,7 @@ export function writeJson(response: ServerResponse, statusCode: number, payload:
   response.end(JSON.stringify(payload));
 }
 
-export function writeBasicAuthChallenge(response: ServerResponse, realm: string): void {
+export function writeUnauthorized(response: ServerResponse, message = "Authentication required."): void {
   if (response.writableEnded) {
     return;
   }
@@ -27,8 +27,7 @@ export function writeBasicAuthChallenge(response: ServerResponse, realm: string)
   response.statusCode = 401;
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("Content-Type", "application/json; charset=utf-8");
-  response.setHeader("WWW-Authenticate", `Basic realm="${realm}", charset="UTF-8"`);
   response.end(JSON.stringify({
-    error: "Authentication required.",
+    error: message,
   }));
 }

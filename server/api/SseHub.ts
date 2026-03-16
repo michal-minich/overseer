@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ServerEventMessage } from "../../shared/protocol.js";
-
-interface SseClient {
-  id: number;
-  response: ServerResponse;
-  heartbeat: NodeJS.Timeout;
-}
+import {
+  buildSseHeaders,
+  serializeSseComment,
+  serializeSseEvent,
+  type SseClient,
+} from "./api.js";
 
 const SSE_HEARTBEAT_MS = 15_000;
 
@@ -51,7 +51,7 @@ export class SseHub {
       return;
     }
 
-    client.response.write(serializeEvent(message));
+    client.response.write(serializeSseEvent(message));
   }
 
   private removeClient(clientId: number): void {
@@ -69,12 +69,7 @@ export class SseHub {
   }
 
   private prepareResponse(response: ServerResponse): void {
-    response.writeHead(200, {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-      "Access-Control-Allow-Origin": "*",
-    });
+    response.writeHead(200, buildSseHeaders());
   }
 
   private createClient(response: ServerResponse): SseClient {
@@ -100,10 +95,6 @@ export class SseHub {
   }
 
   private writeComment(response: ServerResponse, value: string): void {
-    response.write(`: ${value}\n\n`);
+    response.write(serializeSseComment(value));
   }
-}
-
-function serializeEvent(message: ServerEventMessage): string {
-  return `event: message\ndata: ${JSON.stringify(message)}\n\n`;
 }

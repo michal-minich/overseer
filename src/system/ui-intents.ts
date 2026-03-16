@@ -1,8 +1,13 @@
 import type { AppId } from "./common";
+import { normalizeLowercaseTrimmedText, normalizeTrimmedText } from "./normalized-text";
 
 const CONTINUE_SESSION_EVENT = "overseer:continue-session";
 const NAVIGATE_EVENT = "overseer:navigate";
 const OPEN_TASK_EVENT = "overseer:open-task";
+const OPEN_MISSION_EVENT = "overseer:open-mission";
+const OPEN_TASK_START_EVENT = "overseer:open-task-start";
+const OPEN_MISSION_START_EVENT = "overseer:open-mission-start";
+const MISSION_NOTE_EVENT = "overseer:mission-note";
 
 export interface ContinueSessionIntent {
   sessionId: string;
@@ -18,6 +23,18 @@ export interface OpenTaskIntent {
   taskId: string;
 }
 
+export interface OpenMissionIntent {
+  missionId: string;
+}
+
+export interface OpenTaskStartIntent {}
+
+export interface OpenMissionStartIntent {}
+
+export interface MissionNoteIntent {
+  missionId: string;
+}
+
 export function dispatchContinueSessionIntent(intent: ContinueSessionIntent): void {
   dispatchWindowIntent(CONTINUE_SESSION_EVENT, intent);
 }
@@ -26,7 +43,7 @@ export function onContinueSessionIntent(
   handler: (intent: ContinueSessionIntent) => void,
 ): () => void {
   return subscribeWindowIntent(CONTINUE_SESSION_EVENT, (intent) => {
-    const sessionId = intent?.sessionId?.trim().toLowerCase();
+    const sessionId = normalizeLowercaseTrimmedText(intent?.sessionId);
     if (!sessionId) {
       return undefined;
     }
@@ -54,8 +71,46 @@ export function dispatchOpenTaskIntent(intent: OpenTaskIntent): void {
 
 export function onOpenTaskIntent(handler: (intent: OpenTaskIntent) => void): () => void {
   return subscribeWindowIntent(OPEN_TASK_EVENT, (intent) => {
-    const taskId = intent?.taskId?.trim();
+    const taskId = normalizeTrimmedText(intent?.taskId);
     return taskId ? { taskId } : undefined;
+  }, handler);
+}
+
+export function dispatchOpenMissionIntent(intent: OpenMissionIntent): void {
+  dispatchWindowIntent(OPEN_MISSION_EVENT, intent);
+}
+
+export function onOpenMissionIntent(handler: (intent: OpenMissionIntent) => void): () => void {
+  return subscribeWindowIntent(OPEN_MISSION_EVENT, (intent) => {
+    const missionId = normalizeMissionId(intent?.missionId);
+    return missionId ? { missionId } : undefined;
+  }, handler);
+}
+
+export function dispatchOpenTaskStartIntent(intent: OpenTaskStartIntent = {}): void {
+  dispatchWindowIntent(OPEN_TASK_START_EVENT, intent);
+}
+
+export function onOpenTaskStartIntent(handler: (intent: OpenTaskStartIntent) => void): () => void {
+  return subscribeWindowIntent(OPEN_TASK_START_EVENT, (intent) => intent ?? {}, handler);
+}
+
+export function dispatchOpenMissionStartIntent(intent: OpenMissionStartIntent = {}): void {
+  dispatchWindowIntent(OPEN_MISSION_START_EVENT, intent);
+}
+
+export function onOpenMissionStartIntent(handler: (intent: OpenMissionStartIntent) => void): () => void {
+  return subscribeWindowIntent(OPEN_MISSION_START_EVENT, (intent) => intent ?? {}, handler);
+}
+
+export function dispatchMissionNoteIntent(intent: MissionNoteIntent): void {
+  dispatchWindowIntent(MISSION_NOTE_EVENT, intent);
+}
+
+export function onMissionNoteIntent(handler: (intent: MissionNoteIntent) => void): () => void {
+  return subscribeWindowIntent(MISSION_NOTE_EVENT, (intent) => {
+    const missionId = normalizeMissionId(intent?.missionId);
+    return missionId ? { missionId } : undefined;
   }, handler);
 }
 
@@ -81,4 +136,13 @@ function subscribeWindowIntent<T>(
   return () => {
     window.removeEventListener(eventName, listener);
   };
+}
+
+function normalizeMissionId(value: string | undefined): string | undefined {
+  const normalized = normalizeLowercaseTrimmedText(value);
+  if (!normalized || !/^mission-\d+$/i.test(normalized)) {
+    return undefined;
+  }
+
+  return normalized;
 }

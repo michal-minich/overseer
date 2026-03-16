@@ -1,13 +1,19 @@
 import { deriveTaskTitle } from "../../shared/protocol.js";
-import type { Task, TaskStatus } from "../../shared/protocol.js";
-import { allocateEntityId, inferNextEntityId } from "./entity-id.js";
+import type { ExecutionRuntime, Task, TaskStatus } from "../../shared/protocol.js";
+import { allocateEntityId, inferNextEntityId } from "./store.js";
 import { normalizeNextId } from "./IdCounters.js";
 
 export interface CreateTaskInput {
   prompt: string;
   title?: string;
+  runtime?: ExecutionRuntime;
+  model?: string;
+  reasoningEffort?: "low" | "medium" | "high" | "xhigh";
   externalSessionId?: string;
   externalSessionCwd?: string;
+  missionId?: string;
+  autoApprove?: boolean;
+  taskKind?: "one-off" | "mission-cycle";
 }
 
 export interface ImportTaskInput {
@@ -59,10 +65,23 @@ export class TaskStore {
       title: input.title?.trim() || deriveTaskTitle(input.prompt),
       prompt: input.prompt,
       status: "queued",
+      taskKind: input.taskKind ?? "one-off",
       source: "overseer",
       createdAt: now,
       updatedAt: now,
     };
+
+    if (input.runtime) {
+      task.runtime = input.runtime;
+    }
+
+    if (input.model) {
+      task.model = input.model;
+    }
+
+    if (input.reasoningEffort) {
+      task.reasoningEffort = input.reasoningEffort;
+    }
 
     if (input.externalSessionId) {
       task.externalSessionId = input.externalSessionId;
@@ -70,6 +89,14 @@ export class TaskStore {
 
     if (input.externalSessionCwd) {
       task.externalSessionCwd = input.externalSessionCwd;
+    }
+
+    if (input.missionId) {
+      task.missionId = input.missionId;
+    }
+
+    if (input.autoApprove) {
+      task.autoApprove = true;
     }
 
     this.tasks.set(task.id, task);
@@ -84,6 +111,7 @@ export class TaskStore {
       title: input.title.trim() || "Imported Codex Session",
       prompt: input.prompt.trim() || "Imported from Codex session.",
       status: "completed",
+      taskKind: "one-off",
       source: "codex-session",
       externalSessionId: input.externalSessionId,
       createdAt: input.createdAt,
@@ -111,7 +139,7 @@ export class TaskStore {
   }
 
   list(): Task[] {
-    return [...this.tasks.values()].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+    return [...this.tasks.values()].sort(compareTaskListOrder);
   }
 
   findByExternalSessionId(sessionId: string): Task | undefined {
@@ -159,6 +187,43 @@ export class TaskStore {
     this.nextId = allocated.nextId;
     return allocated.id;
   }
+}
+
+function compareTaskListOrder(left: Task, right: Task): number {
+  const updatedAtComparison = right.updatedAt.localeCompare(left.updatedAt);
+  if (updatedAtComparison !== 0) {
+    return updatedAtComparison;
+  }
+
+  return compareEntityIds(right.id, left.id);
+}
+
+function compareEntityIds(left: string, right: string): number {
+  const leftNumber = parseEntityIdNumber(left);
+  const rightNumber = parseEntityIdNumber(right);
+  if (leftNumber !== undefined && rightNumber !== undefined && leftNumber !== rightNumber) {
+    return leftNumber - rightNumber;
+  }
+
+  if (leftNumber !== undefined && rightNumber === undefined) {
+    return 1;
+  }
+
+  if (leftNumber === undefined && rightNumber !== undefined) {
+    return -1;
+  }
+
+  return left.localeCompare(right);
+}
+
+function parseEntityIdNumber(id: string): number | undefined {
+  const separatorIndex = id.lastIndexOf("-");
+  if (separatorIndex < 0 || separatorIndex === id.length - 1) {
+    return undefined;
+  }
+
+  const parsed = Number.parseInt(id.slice(separatorIndex + 1), 10);
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 const PATCHABLE_TASK_FIELDS = [

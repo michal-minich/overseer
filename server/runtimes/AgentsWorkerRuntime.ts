@@ -7,10 +7,10 @@ export interface AgentsWorkerRuntimeOptions {
 }
 
 export class AgentsWorkerRuntime implements WorkerRuntime {
-  private readonly model: string;
+  private readonly defaultModel: string;
 
   constructor(options: AgentsWorkerRuntimeOptions = {}) {
-    this.model = options.model ?? "gpt-5.4";
+    this.defaultModel = options.model ?? "gpt-5.4";
   }
 
   async runTask(task: Task, worker: Worker, options?: WorkerRunOptions): Promise<WorkerExecutionResult> {
@@ -20,7 +20,7 @@ export class AgentsWorkerRuntime implements WorkerRuntime {
 
     const agent = new Agent({
       name: worker.id,
-      model: this.model,
+      model: task.model ?? this.defaultModel,
       instructions: [
         "You are an API-backed worker managed by Overseer.",
         "Respond with concise useful output and no hidden reasoning.",

@@ -3,7 +3,7 @@
 @import "@fontsource/space-grotesk/700.css";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "./shell.css";
-@import "./apps/inbox.css";
+@import "./apps/missions.css";
 @import "./apps/workers.css";
 @import "./apps/task-detail.css";
 @import "./apps/approvals.css";
@@ -68,6 +68,10 @@ select {
 
 button {
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: transparent;
+  border: 0;
 }
 
 button:focus-visible,
@@ -101,4 +105,100 @@ select:focus-visible {
 
 [hidden] {
   display: none !important;
+}
+
+.onboarding-overlay {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+}
+
+.onboarding__card {
+  width: min(100%, 34rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.82rem;
+  padding: 1.05rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border-soft);
+  background: linear-gradient(170deg, var(--surface-0), var(--surface-2));
+}
+
+.onboarding__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.82rem;
+}
+
+.onboarding__title {
+  margin: 0;
+  font-size: clamp(1.1rem, 0.98rem + 0.64vw, 1.45rem);
+  line-height: 1.2;
+}
+
+.onboarding__message,
+.onboarding__hint,
+.onboarding__status {
+  margin: 0;
+  color: var(--text-1);
+  line-height: 1.35;
+}
+
+.onboarding__status {
+  min-height: 1.2rem;
+}
+
+.onboarding__list {
+  margin: 0;
+  padding-left: 1.05rem;
+  color: var(--text-1);
+  display: grid;
+  gap: 0.32rem;
+  font-size: 0.9rem;
+}
+
+.onboarding__input {
+  border: 1px solid var(--border-soft);
+  background: rgba(15, 25, 21, 0.92);
+  border-radius: 0.75rem;
+  padding: 0.62rem 0.76rem;
+  font-size: 1rem;
+}
+
+.onboarding__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.onboarding__submit {
+  border: 1px solid rgba(136, 173, 154, 0.2);
+  background: linear-gradient(180deg, #aeea89 0%, #81d95b 100%);
+  color: #0d170f;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  padding: 0.64rem 0.95rem;
+}
+
+@media (max-width: 720px) {
+  .onboarding-overlay {
+    place-items: end center;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .onboarding__card {
+    width: 100%;
+    gap: 0.72rem;
+  }
+
+  .onboarding__submit {
+    width: 100%;
+  }
 }
